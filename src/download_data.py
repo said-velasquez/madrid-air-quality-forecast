@@ -7,6 +7,8 @@ import requests
 DATASET_ID = "201200-0-calidad-aire-horario"
 API_URL = "https://datos.madrid.es/api/3/action/package_show"
 
+STATIONS_URL = "https://datos.madrid.es/dataset/212629-0-estaciones-control-aire/resource/212629-0-estaciones-control-aire-csv/download/212629-0-estaciones-control-aire-csv.csv"
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
 FIRST_YEAR = 2010
@@ -60,6 +62,16 @@ def download_recent(url):
     response.raise_for_status()
     csv_path.write_bytes(response.content)
     print("recent file: downloaded")
+    return csv_path
+
+
+def download_stations():
+    """Download the list of monitoring stations into data/raw."""
+    csv_path = RAW_DIR / "stations.csv"
+    response = requests.get(STATIONS_URL, timeout=60)
+    response.raise_for_status()
+    csv_path.write_bytes(response.content)
+    print("stations file: downloaded")
     return csv_path
 
 

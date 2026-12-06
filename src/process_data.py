@@ -6,6 +6,21 @@ import pandas as pd
 
 NO2_CODE = 8
 HOUR_COLUMNS = [f"H{h:02d}" for h in range(1, 25)]
+STATION_TYPES = {"UT": "traffic", "UF": "background", "S": "suburban"}
+
+
+def read_stations(csv_path):
+    """Read the stations file and keep its id, name, type and coordinates."""
+    raw = pd.read_csv(csv_path, sep=";", encoding="utf-8-sig")
+    return pd.DataFrame(
+        {
+            "station_id": raw["CODIGO_CORTO"],
+            "name": raw["ESTACION"],
+            "type": raw["COD_TIPO"].map(STATION_TYPES),
+            "latitude": raw["LATITUD"],
+            "longitude": raw["LONGITUD"],
+        }
+    )
 
 
 def clean_raw(raw):
