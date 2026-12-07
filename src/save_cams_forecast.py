@@ -12,7 +12,20 @@ from download_data import PROJECT_ROOT, RAW_DIR, download_stations
 from process_data import read_stations
 
 API_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+META_URL = "https://air-quality-api.open-meteo.com/data/cams_europe/static/meta.json"
 CAMS_DIR = PROJECT_ROOT / "cams_forecasts"
+
+
+def get_run_date():
+    """Return the date (YYYY-MM-DD) of the CAMS run that the API is currently serving.
+
+    CAMS Europe runs once a day and appears on Open-Meteo around midday UTC,
+    so in the morning the API still serves the previous day's run.
+    """
+    response = requests.get(META_URL, timeout=60)
+    response.raise_for_status()
+    run_time = response.json()["last_run_initialisation_time"]
+    return pd.Timestamp(run_time, unit="s").strftime("%Y-%m-%d")
 
 
 def get_forecast(stations):
@@ -52,7 +65,7 @@ def main():
     stations = read_stations(download_stations())
     forecast = get_forecast(stations)
 
-    issued_date = pd.Timestamp.now(tz="Europe/Madrid").strftime("%Y-%m-%d")
+    issued_date = get_run_date()
     forecast.insert(1, "issued_date", issued_date)
 
     csv_path = CAMS_DIR / f"cams_{issued_date}.csv"
