@@ -1,0 +1,26 @@
+name: Save CAMS Forecast
+on:
+  schedule: 
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  save-forecast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python src/save_cams_forecast.py
+      - run: |
+          git config user.name "Said Velasquez"
+          git config user.email "234165325+said-velasquez@users.noreply.github.com"
+          git add cams_forecasts/
+          git diff --staged --quiet || git commit -m "Add daily CAMS forecast"
+          git push
+          
