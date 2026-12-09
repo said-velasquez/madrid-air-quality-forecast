@@ -2,6 +2,8 @@
 
 import sqlite3
 
+import pandas as pd
+
 from download_data import (
     FIRST_YEAR,
     PROJECT_ROOT,
@@ -13,6 +15,7 @@ from download_data import (
     get_recent_url,
 )
 from process_data import read_recent, read_stations, read_year
+from save_cams_forecast import CAMS_DIR
 
 DB_PATH = PROJECT_ROOT / "data" / "madrid_air.db"
 
@@ -32,6 +35,15 @@ CREATE TABLE IF NOT EXISTS measurements (
     no2        REAL,
     PRIMARY KEY (station_id, date, hour)
 );
+
+CREATE TABLE IF NOT EXISTS cams_forecasts (
+    station_id  INTEGER NOT NULL REFERENCES stations (station_id),
+    issued_date TEXT    NOT NULL,
+    target_date TEXT    NOT NULL,
+    hour        INTEGER NOT NULL,
+    no2         REAL,
+    PRIMARY KEY (station_id, issued_date, target_date, hour)
+);
 """
 
 
@@ -46,6 +58,20 @@ def save_measurements(conn, measurements):
     measurements = measurements.assign(date=measurements["date"].dt.strftime("%Y-%m-%d"))
     rows = measurements.itertuples(index=False, name=None)
     conn.executemany("INSERT OR REPLACE INTO measurements VALUES (?, ?, ?, ?)", rows)
+
+
+def read_cams_forecasts():
+    """Read every daily CAMS file in cams_forecasts/ into one table."""
+    tables = []
+    for path in sorted(CAMS_DIR.glob("cams_*.csv")):
+        tables.append(pd.read_csv(path))
+    return pd.concat(tables, ignore_index=True)
+
+
+def save_cams_forecasts(conn, forecasts):
+    """Insert CAMS rows, replacing any row with the same station, issue date, target date and hour."""
+    rows = forecasts.itertuples(index=False, name=None)
+    conn.executemany("INSERT OR REPLACE INTO cams_forecasts VALUES (?, ?, ?, ?, ?)", rows)
 
 
 def main():
@@ -69,9 +95,13 @@ def main():
     save_measurements(conn, read_recent(recent_path))
     conn.commit()
 
+    save_cams_forecasts(conn, read_cams_forecasts())
+    conn.commit()
+
     n_stations = conn.execute("SELECT COUNT(*) FROM stations").fetchone()[0]
     n_rows = conn.execute("SELECT COUNT(*) FROM measurements").fetchone()[0]
-    print(f"Database ready: {n_stations} stations, {n_rows} hourly rows")
+    n_cams = conn.execute("SELECT COUNT(*) FROM cams_forecasts").fetchone()[0]
+    print(f"Database ready: {n_stations} stations, {n_rows} hourly rows, {n_cams} CAMS rows")
     conn.close()
 
 
