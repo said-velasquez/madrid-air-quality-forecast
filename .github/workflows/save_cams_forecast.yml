@@ -1,7 +1,7 @@
 name: Save CAMS Forecast
 on:
   schedule: 
-    - cron: "0 15 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
