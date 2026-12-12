@@ -58,6 +58,17 @@ CREATE TABLE IF NOT EXISTS weather (
     boundary_layer_height REAL,
     PRIMARY KEY (date, hour)
 );
+
+DROP VIEW IF EXISTS daily_no2;
+CREATE VIEW daily_no2 AS
+SELECT
+    station_id,
+    date,
+    AVG(no2)   AS mean_no2,
+    COUNT(no2) AS valid_hours
+FROM measurements
+GROUP BY station_id, date
+HAVING COUNT(no2) >= 18;
 """
 
 
