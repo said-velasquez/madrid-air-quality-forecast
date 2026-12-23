@@ -14,7 +14,7 @@ from download_data import (
     get_file_urls,
     get_recent_url,
 )
-from download_weather import get_weather
+from download_weather import FIRST_FORECAST_DATE, get_weather, get_weather_forecast
 from process_data import read_recent, read_stations, read_year
 from save_cams_forecast import CAMS_DIR
 
@@ -56,6 +56,18 @@ CREATE TABLE IF NOT EXISTS weather (
     surface_pressure      REAL,
     relative_humidity_2m  REAL,
     boundary_layer_height REAL,
+    PRIMARY KEY (date, hour)
+);
+
+CREATE TABLE IF NOT EXISTS weather_forecast (
+    date                  TEXT    NOT NULL,
+    hour                  INTEGER NOT NULL,
+    temperature_2m        REAL,
+    precipitation         REAL,
+    wind_speed_10m        REAL,
+    wind_direction_10m    REAL,
+    surface_pressure      REAL,
+    relative_humidity_2m  REAL,
     PRIMARY KEY (date, hour)
 );
 
@@ -105,6 +117,12 @@ def save_weather(conn, weather):
     conn.executemany("INSERT OR REPLACE INTO weather VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
 
 
+def save_weather_forecast(conn, forecast):
+    """Insert the day-ahead weather forecast, replacing any row with the same date and hour."""
+    rows = forecast.itertuples(index=False, name=None)
+    conn.executemany("INSERT OR REPLACE INTO weather_forecast VALUES (?, ?, ?, ?, ?, ?, ?, ?)", rows)
+
+
 def main():
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
@@ -133,13 +151,18 @@ def main():
     save_weather(conn, get_weather(f"{FIRST_YEAR}-01-01", yesterday.strftime("%Y-%m-%d")))
     conn.commit()
 
+    forecast = get_weather_forecast(FIRST_FORECAST_DATE, yesterday.strftime("%Y-%m-%d"))
+    save_weather_forecast(conn, forecast)
+    conn.commit()
+
     n_stations = conn.execute("SELECT COUNT(*) FROM stations").fetchone()[0]
     n_rows = conn.execute("SELECT COUNT(*) FROM measurements").fetchone()[0]
     n_cams = conn.execute("SELECT COUNT(*) FROM cams_forecasts").fetchone()[0]
     n_weather = conn.execute("SELECT COUNT(*) FROM weather").fetchone()[0]
+    n_forecast = conn.execute("SELECT COUNT(*) FROM weather_forecast").fetchone()[0]
     print(
         f"Database ready: {n_stations} stations, {n_rows} hourly rows, "
-        f"{n_cams} CAMS rows, {n_weather} weather rows"
+        f"{n_cams} CAMS rows, {n_weather} weather rows, {n_forecast} forecast rows"
     )
     conn.close()
 
