@@ -43,13 +43,19 @@ def to_date_and_hour(weather):
 
 
 def get_weather(start_date, end_date):
-    """Return the observed weather, one row per date and hour."""
+    """Return the observed weather, one row per date and hour.
+
+    Only ERA5 is used. By default Open-Meteo mixes several sources over the
+    years, which makes the wind jump (about 8.5 km/h a year before 2017, 10.7
+    from 2017 to 2024). ERA5 arrives about 5 days late, so the last days are empty.
+    """
     params = {
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
         "start_date": start_date,
         "end_date": end_date,
         "hourly": ",".join(VARIABLES),
+        "models": "era5",
         "timezone": "Europe/Madrid",
     }
     response = requests.get(ARCHIVE_URL, params=params, timeout=120)
