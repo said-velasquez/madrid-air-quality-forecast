@@ -1,6 +1,6 @@
 # Madrid air quality forecast
 
-> **Work in progress.** The data pipeline, the database and the baselines are done. The forecasting models, the backtest and the dashboard are next.
+> **Work in progress.** The data pipeline, the database, the baselines and a first backtest of the models (5 stations) are done. The daily forecast pipeline, the comparison with CAMS and the dashboard are next.
 
 ## The question
 
@@ -29,8 +29,8 @@ Open-Meteo only keeps the latest CAMS forecast for past days, not the one issued
 1. **Data and database:** download, clean and load everything into SQLite. *(done)*
 2. **Exploration in SQL:** daily means, joins with the weather, window functions, weekdays vs weekends. *(done)*
 3. **Baselines:** persistence and same day last week. *(done)*
-4. **Models:** linear regression and LightGBM, with recent NO2, calendar and weather features. *(in progress)*
-5. **Backtesting:** rolling origin over 2025, retraining every month, with the weather forecast issued the day before. MAE, RMSE and % improvement over persistence, per station. *(next)*
+4. **Models:** linear regression and LightGBM, one model for all stations, with recent NO2, calendar and weather features. *(done for 5 stations)*
+5. **Backtesting:** rolling origin over 2025, retraining every month, with the weather forecast issued the day before. MAE, RMSE and % improvement over persistence, per station. *(done for 5 stations)*
 6. **Daily pipeline** with GitHub Actions: download, predict and save. *(CAMS part running)*
 7. **Dashboard** in Streamlit with tomorrow's forecast for each station. *(planned)*
 
@@ -58,6 +58,33 @@ Error in µg/m³. Both baselines are scored on the same days.
 
 Persistence beats the weekly baseline at all 5 stations, so it is the one the models have to beat. Most of its biggest misses happen when the wind changes from one day to the next. For example, at Vallecas on 27 October 2025 the NO2 went from 9.2 to 42.3 when the wind dropped from 8.4 to 4.3 km/h.
 
+### Backtest of the models (2025)
+
+Each model predicts tomorrow's daily mean NO2 from:
+
+- the NO2 of today, of one week ago, and the mean of the last 7 days,
+- the day of the week, the month and whether it is a public holiday,
+- tomorrow's weather (temperature, precipitation, wind speed, pressure, humidity).
+
+At the start of each month of 2025, a new model is trained with every day from 2015 until the day before, using the observed weather. Then it predicts that month using the weather forecast issued the day before, which is what would be available in real use.
+
+MAE in µg/m³, on the same days for the three methods:
+
+| Station | Days | Persistence | Linear regression | LightGBM | LightGBM vs persistence |
+|---|---|---|---|---|---|
+| Escuelas Aguirre | 353 | 7.02 | 6.25 | 5.10 | -27% |
+| Plaza Elíptica | 337 | 8.00 | 6.45 | 5.99 | -25% |
+| Plaza del Carmen | 356 | 6.94 | 5.64 | 5.09 | -27% |
+| Vallecas | 350 | 7.94 | 5.90 | 5.50 | -31% |
+| Casa de Campo | 346 | 5.97 | 4.84 | 4.13 | -31% |
+| **All stations** | **1,742** | **7.17** | **5.81** | **5.16** | **-28%** |
+
+Both models beat persistence at every station, and LightGBM is the best at every station. The RMSE goes down too: for example from 10.64 to 7.01 at Vallecas, so the model avoids many of the big misses. LightGBM uses its default settings; nothing was tuned by looking at 2025.
+
+The NO2 of the day before is by far the most useful feature for LightGBM (72% of the gain), followed by the wind (9%), the mean of the last 7 days (6%) and the day of the week (3%). The model mostly starts from the last measured value (today's NO2) and corrects it with the weather and the calendar.
+
+Plaza Elíptica and Casa de Campo have a few fewer days than in the baselines, because the 7-day mean needs at least 5 of the previous 7 days measured, and some days come right after a gap in the data.
+
 ## Known limitations
 
 - The models are trained with observed weather (ERA5) but tested with the weather forecast, as in real use. The forecast wind is on average about 1.4 km/h lower than ERA5, so it has to be corrected.
@@ -65,12 +92,15 @@ Persistence beats the weekly baseline at all 5 stations, so it is the one the mo
 - CAMS has a resolution of about 11 km, so nearby stations get the same forecast.
 - The city council updates the historical file once a month, so recent days are only available with a delay.
 - Open-Meteo's default historical weather mixes several sources over the years (the mean wind jumps in 2017), so only ERA5 is used.
+- The backtest so far covers 5 stations and one year (2025). The models are not yet compared with CAMS, because the city council publishes December's measurements in January.
 
 ## Repository structure
 
 ```
 src/                 download, cleaning and database scripts
-notebooks/           exploration (03_sql_eda.ipynb has the SQL analysis and baselines)
+notebooks/           03_sql_eda: SQL analysis and baselines
+                     04_features: the model features
+                     05_models: models and backtest
 cams_forecasts/      daily CAMS forecasts saved by the workflow
 .github/workflows/   daily workflow that saves the CAMS forecast
 ```
