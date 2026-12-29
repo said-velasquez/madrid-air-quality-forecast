@@ -1,9 +1,10 @@
 """Download hourly weather for central Madrid from Open-Meteo.
 
-Two sources:
+Three sources:
 - the archive (observed weather), used to train the models;
 - the previous runs API (the forecast issued the day before), used to test
-  them in the same conditions as a real forecast.
+  them in the same conditions as a real forecast;
+- the forecast API (the latest forecast), used for the daily prediction.
 """
 
 import pandas as pd
@@ -11,6 +12,7 @@ import requests
 
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 # First day with a full day-ahead forecast in the previous runs API.
 FIRST_FORECAST_DATE = "2024-01-20"
@@ -31,6 +33,10 @@ VARIABLES = [
 
 # The forecasts have no boundary layer height, so it is left out.
 FORECAST_VARIABLES = [v for v in VARIABLES if v != "boundary_layer_height"]
+
+# The forecast wind is lower than ERA5, the weather the model was trained with.
+# Mean daily difference in 2024 (forecast minus ERA5), from notebooks/04_features.ipynb.
+WIND_BIAS = -1.4274
 
 
 def to_date_and_hour(weather):
@@ -84,5 +90,38 @@ def get_weather_forecast(start_date, end_date):
     return to_date_and_hour(forecast)
 
 
+def get_latest_forecast(date):
+    """Return the latest weather forecast for one date, one row per hour."""
+    params = {
+        "latitude": LATITUDE,
+        "longitude": LONGITUDE,
+        "start_date": date,
+        "end_date": date,
+        "hourly": ",".join(FORECAST_VARIABLES),
+        "timezone": "Europe/Madrid",
+    }
+    response = requests.get(FORECAST_URL, params=params, timeout=60)
+    response.raise_for_status()
+    return to_date_and_hour(pd.DataFrame(response.json()["hourly"]))
+
+
+def forecast_to_daily(forecast):
+    """Turn an hourly forecast into the daily weather the model uses.
+
+    Same summary as in notebooks/04_features.ipynb: the mean of each variable,
+    the total precipitation, and the wind corrected with WIND_BIAS.
+    """
+    daily = forecast.groupby("date").agg(
+        temperature=("temperature_2m", "mean"),
+        precipitation=("precipitation", "sum"),
+        wind_speed=("wind_speed_10m", "mean"),
+        pressure=("surface_pressure", "mean"),
+        humidity=("relative_humidity_2m", "mean"),
+    )
+    daily["wind_speed"] = daily["wind_speed"] - WIND_BIAS
+    return daily
+
+
 if __name__ == "__main__":
-    print(get_weather_forecast("2025-01-05", "2025-01-06"))
+    tomorrow = (pd.Timestamp.now(tz="Europe/Madrid") + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    print(forecast_to_daily(get_latest_forecast(tomorrow)))
