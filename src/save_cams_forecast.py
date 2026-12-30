@@ -8,12 +8,14 @@ run every day to keep the forecast that was issued one day ahead.
 import pandas as pd
 import requests
 
-from download_data import PROJECT_ROOT, RAW_DIR, download_stations
-from process_data import read_stations
+from download_data import PROJECT_ROOT
 
 API_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 META_URL = "https://air-quality-api.open-meteo.com/data/cams_europe/static/meta.json"
 CAMS_DIR = PROJECT_ROOT / "cams_forecasts"
+
+# A copy of the station list, so the daily run does not depend on the city portal.
+STATIONS_PATH = PROJECT_ROOT / "stations.csv"
 
 
 def get_run_date():
@@ -59,16 +61,21 @@ def get_forecast(stations):
 
 
 def main():
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
     CAMS_DIR.mkdir(exist_ok=True)
 
-    stations = read_stations(download_stations())
-    forecast = get_forecast(stations)
-
     issued_date = get_run_date()
+    csv_path = CAMS_DIR / f"cams_{issued_date}.csv"
+
+    # The first save of a run has all its days. A later save of the same run,
+    # after midnight, would start at the new date and lose the first day.
+    if csv_path.exists():
+        print(f"{csv_path.name} already exists, waiting for the next CAMS run")
+        return
+
+    stations = pd.read_csv(STATIONS_PATH)
+    forecast = get_forecast(stations)
     forecast.insert(1, "issued_date", issued_date)
 
-    csv_path = CAMS_DIR / f"cams_{issued_date}.csv"
     forecast.to_csv(csv_path, index=False)
     print(f"Saved {len(forecast)} rows to {csv_path.name}")
 

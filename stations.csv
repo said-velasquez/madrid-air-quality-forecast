@@ -1,0 +1,25 @@
+station_id,name,type,latitude,longitude
+4,Plaza de España,traffic,40.4238823,-3.7122567
+8,Escuelas Aguirre,traffic,40.4215533,-3.6823158
+11,Ramón y Cajal,traffic,40.4514734,-3.6773491
+16,Arturo Soria,background,40.4400457,-3.6392422
+17,Villaverde,background,40.347147,-3.7133167
+18,Farolillo,background,40.3947825,-3.7318356
+24,Casa de Campo,suburban,40.4193577,-3.7473445
+27,Barajas Pueblo,background,40.4769179,-3.5800258
+35,Plaza del Carmen,background,40.4192091,-3.7031662
+36,Moratalaz,traffic,40.4079517,-3.6453104
+38,Cuatro Caminos,traffic,40.4455439,-3.7071303
+39,Barrio del Pilar,traffic,40.4782322,-3.7115364
+40,Vallecas,background,40.3881478,-3.6515286
+47,Méndez Álvaro,background,40.3980991,-3.6868138
+48,Castellana,traffic,40.4398904,-3.6903729
+49,Parque del Retiro,background,40.4144444,-3.6824999
+50,Plaza Castilla,traffic,40.4655841,-3.6887449
+54,Ensanche de Vallecas,background,40.3730118,-3.6121394
+55,Urb. Embajada,background,40.4623628,-3.5805649
+56,Plaza Elíptica,traffic,40.3850336,-3.7187679
+57,Sanchinarro,background,40.4942012,-3.6605173
+58,El Pardo,suburban,40.5180701,-3.7746101
+59,Juan Carlos I,suburban,40.465144,-3.609031
+60,Tres Olivos,background,40.5005477,-3.6897308
